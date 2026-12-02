@@ -18,7 +18,26 @@ function importCSV(s){let rows=parseCSV(s);let head=rows.findIndex(r=>r.some(c=>
 function trackKey(t){return t.id+'@'+(Number.isFinite(Number(t.startSeconds))&&t.startSeconds!==undefined?Number(t.startSeconds):'full')}
 function parseTimecode(s){let a=s.split(':').map(Number);if(a.some(n=>!Number.isInteger(n)||n<0)||a.length<2||a.length>3||a.slice(1).some(n=>n>=60))return null;return a.reduce((v,n)=>v*60+n,0)}
 function formatTimecode(n){n=Math.floor(n);let h=Math.floor(n/3600),m=Math.floor(n%3600/60),sec=n%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(sec).padStart(2,'0')}
-function parseTracklist(s){let out=[];for(let line of s.split(/\r?\n/)){let m=line.trim().match(/^(?:[-*•]\s*)?(?:\d+[.)]\s*)?(?:\[)?(\d{1,2}:\d{2}(?::\d{2})?)(?:\])?\s*(?:[-–—|.:]\s*)?(.+)$/);if(!m){m=line.trim().match(/^(.+?)\s*[-–—|]\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*$/);if(m)m=[m[0],m[2],m[1]]}if(!m)continue;let start=parseTimecode(m[1]),title=m[2].trim().replace(/\s*(?:https?:\/\/\S+)\s*$/,'').trim();if(start===null||!title)continue;out.push({start,title})}return out}
+function parseTracklist(s){
+ let out=[];
+ for(let line of s.split(/\r?\n/)){
+  // YouTube descriptions may be copied with clickable Markdown timestamp links.
+  // Convert [01:22](https://youtube.com/watch?...&t=82s) into 01:22.
+  let clean=line.trim().replace(/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(https?:\/\/[^\s)]+\)/g,'$1');
+  let m=clean.match(/^(?:[-*•]\s*)?(?:\d+[.)]\s*)?(\d{1,2}:\d{2}(?::\d{2})?)\s*(?:[-–—|.:]\s*)?(.+)$/);
+  if(!m){
+   // Numbered track listings: 1. Origins 00:00 or 1. Origins [00:00].
+   m=clean.match(/^(?:[-*•]\s*)?(?:\d+[.)]\s*)?(.+?)\s*(?:[-–—|]\s*)?\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*$/);
+   if(m)m=[m[0],m[2],m[1]];
+  }
+  if(!m)continue;
+  let start=parseTimecode(m[1]);
+  let title=m[2].trim().replace(/\s*(?:https?:\/\/\S+)\s*$/,'').trim();
+  if(start===null||!title)continue;
+  out.push({start,title});
+ }
+ return out;
+}
 function parseDuration(s){let m=s?.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);return m?(Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0)):null}
 function saveCollections(){try{localStorage.setItem('supraCollectionsV2',JSON.stringify(collections))}catch(e){$('importStatus').textContent='Browser storage full or unavailable. Your collections may not persist after closing this page.'}}
 function addCollection(name,t,replaceSupra=false,kind='collection'){if(!t.length)throw Error('No valid YouTube video links found.');let id=replaceSupra?'supra':('c'+Date.now()+Math.random().toString(36).slice(2));if(replaceSupra)collections=collections.filter(c=>c.id!=='supra');collections.push({id,name,kind,enabled:true,tracks:t});saveCollections();rebuildLibrary();$('importStatus').textContent='Added '+t.length.toLocaleString()+' tracks to '+name+'.'}
